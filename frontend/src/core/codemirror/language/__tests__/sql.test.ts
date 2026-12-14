@@ -1151,13 +1151,13 @@ describe("CustomSqlParser", () => {
     });
   };
 
-  it("uses backend DuckDB validation", async () => {
+  it("converts backend DuckDB columns to one-based CodeMirror columns", async () => {
     vi.useFakeTimers();
     vi.spyOn(sqlMode, "getSQLMode").mockReturnValue("validate");
     const error = {
       message: "Backend syntax error",
       line: 1,
-      column: 1,
+      column: 0,
       severity: "error" as const,
     };
     const request = vi.spyOn(ValidateSQL, "request").mockResolvedValue({
@@ -1184,7 +1184,7 @@ describe("CustomSqlParser", () => {
     const result = parser.validateSql("SELECT", { state });
     await vi.runAllTimersAsync();
 
-    await expect(result).resolves.toEqual([error]);
+    await expect(result).resolves.toEqual([{ ...error, column: 1 }]);
     // No connection is registered for the internal engine, so the dialect
     // falls back to DEFAULT_PARSER_DIALECT ("DuckDB").
     expect(request).toHaveBeenCalledWith({
@@ -1234,7 +1234,7 @@ describe("CustomSqlParser", () => {
     await vi.runAllTimersAsync();
 
     await expect(first).resolves.toEqual([]);
-    await expect(second).resolves.toEqual([error]);
+    await expect(second).resolves.toEqual([{ ...error, column: 2 }]);
   });
 
   it("uses backend validation for a named DuckDB connection", async () => {
@@ -1265,7 +1265,7 @@ describe("CustomSqlParser", () => {
     const result = parser.validateSql(query, { state });
     await vi.runAllTimersAsync();
 
-    await expect(result).resolves.toEqual([error]);
+    await expect(result).resolves.toEqual([{ ...error, column: 2 }]);
     expect(request).toHaveBeenCalledWith({
       dialect: "DuckDB",
       engine: "con",
